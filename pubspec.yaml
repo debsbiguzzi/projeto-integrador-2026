@@ -1,0 +1,20 @@
+name: smartbrecho_garimpinhos
+description: SmartBrechó Garimpinhos — app de estoque do brechó infantil (Flutter).
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: ^6.2.1   # Fredoka + Nunito, como no HTML
+  image_picker: ^1.1.2   # campo "Foto" do cadastro
+  intl: ^0.20.2          # formatação R$ (pt_BR)
+
+flutter:
+  uses-material-design: true
+dev_dependencies:
+  flutter_lints: ^6.0.0
