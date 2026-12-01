@@ -17,6 +17,19 @@ class TelaVisaoGeral extends StatelessWidget {
     final v = loja.vendas30;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       topo(context, 'Olá, ${loja.me!.nome ?? ''}', sub: 'Visão geral da loja hoje.', subGrande: true),
+      if (loja.vazia)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Painel(children: [
+            const H3('Banco de dados vazio'),
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
+              child: Text('Crie os consignantes e peças de exemplo (dados fictícios) para testar.',
+                  style: pequenoMudo(context)),
+            ),
+            Botao('Popular dados de demonstração', sm: true, onPressed: loja.popularDemo),
+          ]),
+        ),
       Grade(minimo: 200, gap: 14, children: [
         Kpi(
           cor: KpiCor.a,

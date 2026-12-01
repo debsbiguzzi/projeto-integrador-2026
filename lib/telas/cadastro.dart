@@ -44,7 +44,13 @@ class _TelaCadastroState extends State<TelaCadastro> {
   }
 
   Future<void> _escolherFoto() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+    // foto pequena porque vai dentro do documento do firestore (limite de 1mb)
+    final x = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 480,
+      maxHeight: 480,
+      imageQuality: 72,
+    );
     if (x == null) return;
     final bytes = await x.readAsBytes();
     if (!mounted) return;
@@ -54,18 +60,22 @@ class _TelaCadastroState extends State<TelaCadastro> {
     });
   }
 
-  void _salvar() {
+  bool _salvando = false;
+
+  Future<void> _salvar() async {
     if (!_form.currentState!.validate()) return;
     if (_sel.isEmpty) {
       setState(() => _erro = 'Escolha ao menos uma categoria.');
       return;
     }
+    if (_salvando) return;
     final loja = LojaScope.read(context);
     final admin = widget.admin;
     final outro = _outro.text.trim();
     final marca = _marca.text.trim();
-    loja.adicionar(Peca(
-      id: loja.proximoId(),
+    setState(() => _salvando = true);
+    final peca = Peca(
+      id: '',
       nome: _nome.text.trim(),
       tipo: _tipo.text.trim(),
       marca: marca.isEmpty ? null : marca,
@@ -77,12 +87,17 @@ class _TelaCadastroState extends State<TelaCadastro> {
       estado: admin ? Estado.disponivel : Estado.pendente,
       pub: admin ? [for (final x in _canais) if (_pub.contains(x)) x] : const [],
       foto: _foto,
-    ));
+    );
+    final ok = await loja.adicionar(
+      peca,
+      admin ? 'Peça salva e já aparece no estoque.' : 'Peça enviada! Ela aparece em “Em solicitação”.',
+    );
+    if (!mounted) return;
+    setState(() => _salvando = false);
+    if (!ok) return;
     if (admin) {
-      loja.toast('Peça salva e já aparece no estoque.');
       loja.ir(Tela.estoque, filtro: Filtro.todos);
     } else {
-      loja.toast('Peça enviada! Ela aparece em “Em solicitação”.');
       loja.ir(Tela.perfil);
     }
   }
@@ -228,7 +243,7 @@ class _TelaCadastroState extends State<TelaCadastro> {
                     ),
                   ],
                   if (_erro.isNotEmpty) Text(_erro, style: nunito(context, size: 14, cor: p.bad)),
-                  Botao(widget.admin ? 'Salvar no estoque' : 'Enviar para aprovação', onPressed: _salvar),
+                  Botao(widget.admin ? 'Salvar no estoque' : 'Enviar para aprovação', onPressed: _salvando ? null : _salvar),
                 ],
               ),
             ),

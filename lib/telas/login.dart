@@ -18,6 +18,7 @@ class _TelaLoginState extends State<TelaLogin> {
   final _email = TextEditingController();
   final _senha = TextEditingController();
   String _erro = '';
+  bool _entrando = false;
 
   @override
   void dispose() {
@@ -26,11 +27,18 @@ class _TelaLoginState extends State<TelaLogin> {
     super.dispose();
   }
 
-  void _entrar() {
-    if (!_form.currentState!.validate()) return;
-    if (!LojaScope.read(context).entrar(_email.text, _senha.text)) {
-      setState(() => _erro = 'E-mail ou senha incorretos.');
-    }
+  Future<void> _entrar() async {
+    if (_entrando || !_form.currentState!.validate()) return;
+    setState(() {
+      _entrando = true;
+      _erro = '';
+    });
+    final erro = await LojaScope.read(context).entrar(_email.text, _senha.text);
+    if (!mounted) return;
+    setState(() {
+      _entrando = false;
+      _erro = erro ?? '';
+    });
   }
 
   void _demo(String id) {
@@ -94,7 +102,7 @@ class _TelaLoginState extends State<TelaLogin> {
                         height: 20,
                         child: Text(_erro, style: nunito(context, size: 14, cor: p.bad)),
                       ),
-                      Botao('Entrar', onPressed: _entrar),
+                      Botao(_entrando ? 'Entrando…' : 'Entrar', onPressed: _entrando ? null : _entrar),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(12)),

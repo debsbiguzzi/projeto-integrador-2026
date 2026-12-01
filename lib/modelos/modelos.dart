@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -33,6 +34,18 @@ class Consignante {
   final String id, nome, email, tel;
   final Modo modo;
   final double credito;
+
+  factory Consignante.fromMap(String id, Map<String, dynamic> m) => Consignante(
+        id: id,
+        nome: m['nome'] ?? '',
+        email: m['email'] ?? '',
+        tel: m['tel'] ?? '',
+        modo: Modo.values.firstWhere((x) => x.label == m['modo'], orElse: () => Modo.consignacao),
+        credito: (m['credito'] ?? 0).toDouble(),
+      );
+
+  Map<String, dynamic> toMap() =>
+      {'nome': nome, 'email': email, 'tel': tel, 'modo': modo.label, 'credito': credito};
 }
 
 enum Estado {
@@ -63,7 +76,7 @@ class Peca {
     this.pago = false,
   });
 
-  final int id;
+  final String id;
   final String nome, tipo, tam, cons;
   final String? marca;
   final List<String> cat;
@@ -75,8 +88,50 @@ class Peca {
   DateTime? venda;
   bool pago;
 
+  // datas ficam em milissegundos e a foto como data url (mesmo formato da versao web)
+  factory Peca.fromMap(String id, Map<String, dynamic> m) => Peca(
+        id: id,
+        nome: m['nome'] ?? '',
+        tipo: m['tipo'] ?? '',
+        marca: m['marca'],
+        tam: m['tam'] ?? '',
+        cat: List<String>.from(m['cat'] ?? const []),
+        cons: m['cons'] ?? '',
+        entrada: _data(m['entrada']) ?? DateTime.now(),
+        valor: (m['valor'] ?? 0).toDouble(),
+        estado: Estado.values.firstWhere((e) => e.name == m['estado'], orElse: () => Estado.pendente),
+        venda: _data(m['venda']),
+        pub: List<String>.from(m['pub'] ?? const []),
+        foto: m['foto'] is String ? UriData.parse(m['foto']).contentAsBytes() : null,
+        pago: m['pago'] ?? false,
+      );
+
+  Map<String, dynamic> toMap({required String consEmail}) => {
+        'nome': nome,
+        'tipo': tipo,
+        'marca': marca,
+        'tam': tam,
+        'cat': cat,
+        'cons': cons,
+        'consEmail': consEmail,
+        'entrada': entrada.millisecondsSinceEpoch,
+        'valor': valor,
+        'estado': estado.name,
+        'venda': venda?.millisecondsSinceEpoch,
+        'pub': pub,
+        'foto': foto == null ? null : _dataUrl(foto!),
+        'pago': pago,
+      };
+
   bool get emEstoque => estado != Estado.vendida && estado != Estado.pendente;
   bool get parada => emEstoque && dias(entrada) > kPrazoMax;
+}
+
+DateTime? _data(dynamic v) => v is num ? DateTime.fromMillisecondsSinceEpoch(v.toInt()) : null;
+
+String _dataUrl(Uint8List b) {
+  final png = b.length > 4 && b[0] == 0x89 && b[1] == 0x50;
+  return 'data:image/${png ? 'png' : 'jpeg'};base64,${base64Encode(b)}';
 }
 
 double soma(Iterable<Peca> ps) => ps.fold(0.0, (s, p) => s + p.valor);

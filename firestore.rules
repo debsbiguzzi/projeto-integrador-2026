@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null &&
+        request.auth.token.email in ['admin1@garimpinhos.com', 'admin2@garimpinhos.com'];
+    }
+
+    function isOwner(email) {
+      return request.auth != null && request.auth.token.email == email;
+    }
+
+    match /consignantes/{id} {
+      allow read: if isAdmin() || isOwner(resource.data.email);
+      allow write: if isAdmin();
+    }
+
+    match /pecas/{id} {
+      allow read: if isAdmin() || isOwner(resource.data.consEmail);
+      allow update, delete: if isAdmin();
+
+      // cliente so pode enviar peca para aprovacao
+      allow create: if isAdmin() ||
+        (isOwner(request.resource.data.consEmail) &&
+         request.resource.data.estado == 'pendente' &&
+         request.resource.data.valor == 0 &&
+         request.resource.data.pago == false &&
+         isOwner(get(/databases/$(database)/documents/consignantes/$(request.resource.data.cons)).data.email));
+    }
+  }
+}

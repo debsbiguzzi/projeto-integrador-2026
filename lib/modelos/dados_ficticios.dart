@@ -14,6 +14,7 @@ const consignantesIniciais = [
   Consignante(id: 'c4', nome: 'Daniela Rocha', email: 'dani@email.com', tel: '(11) 97777-3030', modo: Modo.consignacao, credito: 15),
 ];
 
+// usados so para popular o firestore pela primeira vez
 List<Peca> pecasIniciais() {
   // (nome, tipo, marca, tamanho, categorias, consignante, dias em estoque, valor, estado, vendida há X dias)
   const d = <(String, String, String?, String, List<String>, String, int, double, Estado, int?)>[
@@ -32,7 +33,7 @@ List<Peca> pecasIniciais() {
   return [
     for (var i = 0; i < d.length; i++)
       Peca(
-        id: i + 1,
+        id: '',
         nome: d[i].$1,
         tipo: d[i].$2,
         marca: d[i].$3,

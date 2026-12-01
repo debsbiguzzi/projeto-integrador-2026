@@ -1,11 +1,19 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'componentes/comuns.dart';
 import 'core/tema.dart';
 import 'estado/loja.dart';
+import 'firebase_options.dart';
+import 'modelos/modelos.dart';
 import 'telas/casca.dart';
 import 'telas/login.dart';
 
-void main() => runApp(const GarimpinhosApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const GarimpinhosApp());
+}
 
 class GarimpinhosApp extends StatefulWidget {
   const GarimpinhosApp({super.key});
@@ -42,6 +50,33 @@ class Raiz extends StatelessWidget {
   const Raiz({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      LojaScope.of(context).me == null ? const TelaLogin() : const Casca();
+  Widget build(BuildContext context) {
+    final loja = LojaScope.of(context);
+    if (loja.me == null) return const TelaLogin();
+    if (loja.carregando) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (loja.erro != null) return _Aviso(loja.erro!);
+    if (loja.me!.papel == Papel.cliente && loja.me!.id.isEmpty) {
+      return const _Aviso('Seu e-mail ainda não está cadastrado como consignante. Fale com a loja.');
+    }
+    return const Casca();
+  }
+}
+
+class _Aviso extends StatelessWidget {
+  const _Aviso(this.msg);
+  final String msg;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Paleta.of(context).soft,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
+              Text(msg, textAlign: TextAlign.center),
+              Botao('Sair', sm: true, ghost: true, onPressed: LojaScope.read(context).sair),
+            ]),
+          ),
+        ),
+      );
 }
