@@ -59,6 +59,15 @@ class TelaVisaoGeral extends StatelessWidget {
           onTap: () => loja.ir(Tela.fin),
         ),
       ]),
+      if (loja.solicitacoes.isNotEmpty)
+        Painel(children: [
+          H3('Cadastros aguardando aprovação (${loja.solicitacoes.length})'),
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
+            child: Text('Novas consignantes que criaram conta pelo app.', style: pequenoMudo(context)),
+          ),
+          Botao('Ver solicitações', sm: true, onPressed: () => loja.ir(Tela.consig)),
+        ]),
       if (loja.pecas.any((p) => p.estado == Estado.pendente))
         Painel(children: [
           const H3('Peças aguardando aprovação'),

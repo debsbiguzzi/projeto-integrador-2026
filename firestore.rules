@@ -2,31 +2,100 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function logado() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return request.auth != null &&
-        request.auth.token.email in ['admin1@garimpinhos.com', 'admin2@garimpinhos.com'];
+      return logado() &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.papel == 'admin';
     }
 
     function isOwner(email) {
-      return request.auth != null && request.auth.token.email == email;
+      return logado() && request.auth.token.email == email
+        && request.auth.token.email_verified == true;
+    }
+
+    function textoValido(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+
+    function pecaValida() {
+      let d = request.resource.data;
+      return textoValido(d.nome, 100)
+        && textoValido(d.tipo, 60)
+        && textoValido(d.tam, 30)
+        && d.valor is number && d.valor >= 0
+        && d.estado in ['disponivel', 'reservada', 'vendida', 'pendente']
+        && (d.get('foto', null) == null || (d.foto is string && d.foto.size() < 700000));
+    }
+
+    function consignanteValida() {
+      let d = request.resource.data;
+      return textoValido(d.nome, 100)
+        && textoValido(d.email, 120)
+        && d.tel is string && d.tel.size() <= 20
+        && d.credito is number && d.credito >= 0;
+    }
+
+    function solicitacaoValida() {
+      let d = request.resource.data;
+      return textoValido(d.nome, 100)
+        && textoValido(d.tel, 20)
+        && d.modo in ['consignação', 'doação']
+        && d.email == request.auth.token.email
+        && d.aceitePrivacidade == true
+        && textoValido(d.versaoPolitica, 20);
+    }
+
+    match /usuarios/{uid} {
+      allow read: if isAdmin() || (logado() && request.auth.uid == uid);
+      allow write: if false;
     }
 
     match /consignantes/{id} {
       allow read: if isAdmin() || isOwner(resource.data.email);
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() && consignanteValida();
+      allow delete: if isAdmin();
     }
 
     match /pecas/{id} {
       allow read: if isAdmin() || isOwner(resource.data.consEmail);
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() && pecaValida();
+      allow delete: if isAdmin();
 
-      // cliente so pode enviar peca para aprovacao
-      allow create: if isAdmin() ||
+      allow create: if pecaValida() && (isAdmin() ||
         (isOwner(request.resource.data.consEmail) &&
          request.resource.data.estado == 'pendente' &&
          request.resource.data.valor == 0 &&
          request.resource.data.pago == false &&
-         isOwner(get(/databases/$(database)/documents/consignantes/$(request.resource.data.cons)).data.email));
+         isOwner(get(/databases/$(database)/documents/consignantes/$(request.resource.data.cons)).data.email)));
+    }
+
+    match /solicitacoes/{uid} {
+      allow read: if isAdmin() || (logado() && request.auth.uid == uid);
+      allow create: if logado() && request.auth.uid == uid
+        && solicitacaoValida()
+        && request.resource.data.aceiteEm == request.time
+        && (request.resource.data.verificado == false || request.auth.token.email_verified == true);
+      allow update: if logado() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificado'])
+        && request.resource.data.verificado == true
+        && request.auth.token.email_verified == true;
+      allow delete: if isAdmin() || (logado() && request.auth.uid == uid);
+    }
+
+    match /historico/{id} {
+      allow read: if isAdmin();
+      allow create: if logado()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.quando == request.time
+        && textoValido(request.resource.data.descricao, 500)
+        && request.resource.data.categoria in ['peca', 'consignante', 'financeiro', 'acesso', 'sistema']
+        && (isAdmin() || request.resource.data.categoria in ['acesso', 'peca']);
+      allow update, delete: if false;
     }
   }
 }

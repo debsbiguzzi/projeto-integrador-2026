@@ -1,12 +1,6 @@
 import '../core/regras.dart';
 import 'modelos.dart';
 
-const usuariosIniciais = [
-  Usuario(id: 'admin1', email: 'admin1@garimpinhos.com', senha: 'admin123', papel: Papel.admin, nome: 'Admin 1'),
-  Usuario(id: 'admin2', email: 'admin2@garimpinhos.com', senha: 'admin456', papel: Papel.admin, nome: 'Admin 2'),
-  Usuario(id: 'c1', email: 'ana@email.com', senha: 'cliente123', papel: Papel.cliente),
-];
-
 const consignantesIniciais = [
   Consignante(id: 'c1', nome: 'Ana Paula Souza', email: 'ana@email.com', tel: '(11) 98765-4321', modo: Modo.consignacao, credito: 40),
   Consignante(id: 'c2', nome: 'Bruna Lima', email: 'bruna@email.com', tel: '(11) 91234-5678', modo: Modo.consignacao, credito: 0),
@@ -14,7 +8,6 @@ const consignantesIniciais = [
   Consignante(id: 'c4', nome: 'Daniela Rocha', email: 'dani@email.com', tel: '(11) 97777-3030', modo: Modo.consignacao, credito: 15),
 ];
 
-// usados so para popular o firestore pela primeira vez
 List<Peca> pecasIniciais() {
   // (nome, tipo, marca, tamanho, categorias, consignante, dias em estoque, valor, estado, vendida há X dias)
   const d = <(String, String, String?, String, List<String>, String, int, double, Estado, int?)>[

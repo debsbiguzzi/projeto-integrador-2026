@@ -319,3 +319,47 @@ class Etiqueta extends StatelessWidget {
     );
   }
 }
+
+Future<T?> abrirPagina<T>(BuildContext context, Widget conteudo) => Navigator.of(context).push<T>(
+      MaterialPageRoute(builder: (ctx) {
+        final pad = (MediaQuery.sizeOf(ctx).width * 0.03).clamp(18.0, 36.0);
+        return Scaffold(
+          appBar: AppBar(),
+          body: ListView(
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, pad),
+            children: [
+              Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: conteudo),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+
+Future<bool> confirmar(
+  BuildContext context, {
+  required String titulo,
+  required String mensagem,
+  String acao = 'Excluir',
+}) async {
+  final p = Paleta.of(context);
+  final resposta = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: p.bg,
+      title: Text(titulo, style: fredoka(ctx, 20)),
+      content: Text(mensagem, style: nunito(ctx)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: p.bad, foregroundColor: p.bg),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(acao),
+        ),
+      ],
+    ),
+  );
+  return resposta ?? false;
+}

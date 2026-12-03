@@ -9,6 +9,7 @@ import 'cadastro.dart';
 import 'consignantes.dart';
 import 'estoque.dart';
 import 'financeiro.dart';
+import 'historico.dart';
 import 'perfil_consignante.dart';
 import 'visao_geral.dart';
 
@@ -206,6 +207,7 @@ class Conteudo extends StatelessWidget {
           ? TelaPerfilConsignante(consignante: loja.consById(loja.perfil!))
           : const TelaConsignantes(),
       Tela.fin => const TelaFinanceiro(),
+      Tela.historico => const TelaHistorico(),
       Tela.perfil => TelaPerfilConsignante(consignante: loja.consById(loja.me!.id), proprio: true),
     };
     return ListView(

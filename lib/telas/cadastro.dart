@@ -10,8 +10,9 @@ import '../estado/loja.dart';
 import '../modelos/modelos.dart';
 
 class TelaCadastro extends StatefulWidget {
-  const TelaCadastro({super.key, required this.admin});
+  const TelaCadastro({super.key, required this.admin, this.peca});
   final bool admin;
+  final Peca? peca;
 
   @override
   State<TelaCadastro> createState() => _TelaCadastroState();
@@ -35,6 +36,29 @@ class _TelaCadastroState extends State<TelaCadastro> {
   String? _fotoNome;
   String _erro = '';
 
+  bool get _editando => widget.peca != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.peca;
+    if (p == null) return;
+    _nome.text = p.nome;
+    _tipo.text = p.tipo;
+    _marca.text = p.marca ?? '';
+    _tam.text = p.tam;
+    final outros = [for (final c in p.cat) if (!_cats.contains(c)) c];
+    for (final c in p.cat) {
+      _sel.add(_cats.contains(c) ? c : 'Outro');
+    }
+    if (outros.isNotEmpty) _outro.text = outros.join(', ');
+    _cons = p.cons;
+    _valor.text = p.valor > 0 ? p.valor.toStringAsFixed(2).replaceAll('.', ',') : '';
+    _pub.addAll(p.pub);
+    _foto = p.foto;
+    _fotoNome = p.foto == null ? null : 'Foto atual';
+  }
+
   @override
   void dispose() {
     for (final c in [_nome, _tipo, _marca, _tam, _outro, _valor]) {
@@ -44,7 +68,6 @@ class _TelaCadastroState extends State<TelaCadastro> {
   }
 
   Future<void> _escolherFoto() async {
-    // foto pequena porque vai dentro do documento do firestore (limite de 1mb)
     final x = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       maxWidth: 480,
@@ -74,28 +97,35 @@ class _TelaCadastroState extends State<TelaCadastro> {
     final outro = _outro.text.trim();
     final marca = _marca.text.trim();
     setState(() => _salvando = true);
+    final original = widget.peca;
     final peca = Peca(
-      id: '',
+      id: original?.id ?? '',
       nome: _nome.text.trim(),
       tipo: _tipo.text.trim(),
       marca: marca.isEmpty ? null : marca,
       tam: _tam.text.trim(),
       cat: [for (final c in _sel) c == 'Outro' ? (outro.isEmpty ? 'Outro' : outro) : c],
       cons: admin ? _cons! : loja.me!.id,
-      entrada: DateTime.now(),
+      entrada: original?.entrada ?? DateTime.now(),
       valor: admin ? lerValor(_valor.text)! : 0,
-      estado: admin ? Estado.disponivel : Estado.pendente,
+      estado: original?.estado ?? (admin ? Estado.disponivel : Estado.pendente),
+      venda: original?.venda,
+      pago: original?.pago ?? false,
       pub: admin ? [for (final x in _canais) if (_pub.contains(x)) x] : const [],
       foto: _foto,
     );
-    final ok = await loja.adicionar(
-      peca,
-      admin ? 'Peça salva e já aparece no estoque.' : 'Peça enviada! Ela aparece em “Em solicitação”.',
-    );
+    final ok = original != null
+        ? await loja.editarPeca(original, peca)
+        : await loja.adicionar(
+            peca,
+            admin ? 'Peça salva e já aparece no estoque.' : 'Peça enviada! Ela aparece em “Em solicitação”.',
+          );
     if (!mounted) return;
     setState(() => _salvando = false);
     if (!ok) return;
-    if (admin) {
+    if (original != null) {
+      Navigator.of(context).pop();
+    } else if (admin) {
       loja.ir(Tela.estoque, filtro: Filtro.todos);
     } else {
       loja.ir(Tela.perfil);
@@ -118,9 +148,11 @@ class _TelaCadastroState extends State<TelaCadastro> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        topo(context, 'Cadastrar peça',
-            sub: 'A data de entrada é registrada automaticamente ao salvar; '
-                'o prazo máximo ($kPrazoMax dias) conta a partir dela.'),
+        _editando
+            ? topo(context, 'Editar peça', sub: 'As alterações ficam registradas no histórico.')
+            : topo(context, 'Cadastrar peça',
+                sub: 'A data de entrada é registrada automaticamente ao salvar; '
+                    'o prazo máximo ($kPrazoMax dias) conta a partir dela.'),
         Align(
           alignment: Alignment.topLeft,
           child: ConstrainedBox(
@@ -201,7 +233,7 @@ class _TelaCadastroState extends State<TelaCadastro> {
                       Campo(
                         'Consignante',
                         DropdownButtonFormField<String>(
-                          initialValue: _cons,
+                          initialValue: loja.consignantes.any((c) => c.id == _cons) ? _cons : null,
                           isExpanded: true,
                           hint: const Text('Selecione…'),
                           items: [
@@ -243,7 +275,14 @@ class _TelaCadastroState extends State<TelaCadastro> {
                     ),
                   ],
                   if (_erro.isNotEmpty) Text(_erro, style: nunito(context, size: 14, cor: p.bad)),
-                  Botao(widget.admin ? 'Salvar no estoque' : 'Enviar para aprovação', onPressed: _salvando ? null : _salvar),
+                  Botao(
+                    _editando
+                        ? 'Salvar alterações'
+                        : widget.admin
+                            ? 'Salvar no estoque'
+                            : 'Enviar para aprovação',
+                    onPressed: _salvando ? null : _salvar,
+                  ),
                 ],
               ),
             ),

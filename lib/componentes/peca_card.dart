@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../core/regras.dart';
 import '../core/tema.dart';
 import '../estado/loja.dart';
 import '../modelos/modelos.dart';
+import '../telas/cadastro.dart';
 import 'comuns.dart';
 import 'logo.dart';
 
@@ -62,8 +64,26 @@ class PecaCard extends StatelessWidget {
         ),
         if (atrasada)
           Text(
-            'Tempo máximo de estoque excedido ($d de $kPrazoMax dias). Aviso enviado por e-mail/SMS.',
+            'Tempo máximo de estoque excedido ($d de $kPrazoMax dias).',
             style: nunito(context, size: 14, peso: FontWeight.w800, cor: pal.bad),
+          ),
+        if (atrasada && admin)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              LinkTexto(
+                p.avisadoEm == null ? 'Avisar por e-mail' : 'Avisar de novo',
+                onTap: () => loja.avisarPorEmail(p),
+              ),
+              if (p.avisadoEm != null)
+                Text(
+                  'Aviso preparado em ${DateFormat('dd/MM/yyyy').format(p.avisadoEm!)}'
+                  '${p.avisadoPor == null ? '' : ' por ${p.avisadoPor}'}',
+                  style: pequenoMudo(context),
+                ),
+            ],
           ),
       ],
     );
@@ -71,9 +91,16 @@ class PecaCard extends StatelessWidget {
     final preco = Text(p.valor > 0 ? brl(p.valor) : 'Valor a definir', style: fredoka(context, 20));
     final Widget? controle = !admin
         ? null
-        : p.estado == Estado.pendente
-            ? Botao('Aprovar', sm: true, onPressed: () => loja.aprovar(p))
-            : SeletorEstado(p);
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              p.estado == Estado.pendente
+                  ? Botao('Aprovar', sm: true, onPressed: () => loja.aprovar(p))
+                  : SeletorEstado(p),
+              MenuPeca(p),
+            ],
+          );
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -157,6 +184,53 @@ class SeletorEstado extends StatelessWidget {
             }),
         ],
       ),
+    );
+  }
+}
+
+class MenuPeca extends StatelessWidget {
+  const MenuPeca(this.p, {super.key});
+  final Peca p;
+
+  Future<void> _escolher(BuildContext context, String acao) async {
+    final loja = LojaScope.read(context);
+    if (acao == 'editar') {
+      await abrirPagina<void>(context, TelaCadastro(admin: true, peca: p));
+      return;
+    }
+    final ok = await confirmar(
+      context,
+      titulo: 'Excluir peça?',
+      mensagem: '“${p.nome}” será apagada do estoque. Essa ação não pode ser desfeita, '
+          'mas fica registrada no histórico.',
+    );
+    if (ok) await loja.excluirPeca(p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Paleta.of(context);
+    return PopupMenuButton<String>(
+      tooltip: 'Mais ações',
+      icon: Icon(Icons.more_vert_rounded, color: pal.ink),
+      color: pal.bg,
+      onSelected: (acao) => _escolher(context, acao),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'editar',
+          child: Row(spacing: 10, children: [
+            Icon(Icons.edit_outlined, size: 20, color: pal.ink),
+            Text('Editar', style: nunito(context, peso: FontWeight.w700)),
+          ]),
+        ),
+        PopupMenuItem(
+          value: 'excluir',
+          child: Row(spacing: 10, children: [
+            Icon(Icons.delete_outline_rounded, size: 20, color: pal.bad),
+            Text('Excluir', style: nunito(context, peso: FontWeight.w700, cor: pal.bad)),
+          ]),
+        ),
+      ],
     );
   }
 }

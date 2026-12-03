@@ -5,6 +5,7 @@ import '../componentes/peca_card.dart';
 import '../core/regras.dart';
 import '../estado/loja.dart';
 import '../modelos/modelos.dart';
+import 'form_consignante.dart';
 
 class TelaPerfilConsignante extends StatelessWidget {
   const TelaPerfilConsignante({super.key, required this.consignante, this.proprio = false});
@@ -21,11 +22,21 @@ class TelaPerfilConsignante extends StatelessWidget {
     final visiveis = proprio ? ps.where((p) => p.estado != Estado.pendente).toList() : ps;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!proprio)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Botao('← Voltar', sm: true, ghost: true, onPressed: () => loja.ir(Tela.consig)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Botao('← Voltar', sm: true, ghost: true, onPressed: () => loja.ir(Tela.consig)),
+              Botao(
+                'Editar',
+                sm: true,
+                ghost: true,
+                onPressed: () => abrirPagina<void>(context, TelaFormConsignante(consignante: k)),
+              ),
+              Botao('Excluir', sm: true, ghost: true, onPressed: () => _excluir(context, loja, k)),
+            ],
           ),
         ),
       H1(k.nome),
@@ -55,5 +66,19 @@ class TelaPerfilConsignante extends StatelessWidget {
       else
         Lista([for (final p in visiveis) PecaCard(p, admin: !proprio)]),
     ]);
+  }
+
+  Future<void> _excluir(BuildContext context, Loja loja, Consignante k) async {
+    if (loja.pecas.any((p) => p.cons == k.id)) {
+      await loja.excluirConsignante(k);
+      return;
+    }
+    final ok = await confirmar(
+      context,
+      titulo: 'Excluir consignante?',
+      mensagem: '${k.nome} será apagada do sistema. Essa ação não pode ser desfeita, '
+          'mas fica registrada no histórico.',
+    );
+    if (ok && await loja.excluirConsignante(k)) loja.ir(Tela.consig);
   }
 }

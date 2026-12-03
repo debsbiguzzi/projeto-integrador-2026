@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../core/regras.dart';
@@ -8,8 +9,8 @@ import '../core/regras.dart';
 enum Papel { admin, cliente }
 
 class Usuario {
-  const Usuario({required this.id, required this.email, required this.senha, required this.papel, this.nome});
-  final String id, email, senha;
+  const Usuario({required this.id, required this.email, required this.papel, this.nome});
+  final String id, email;
   final Papel papel;
   final String? nome;
 }
@@ -74,6 +75,8 @@ class Peca {
     this.pub = const [],
     this.foto,
     this.pago = false,
+    this.avisadoEm,
+    this.avisadoPor,
   });
 
   final String id;
@@ -87,8 +90,9 @@ class Peca {
   Estado estado;
   DateTime? venda;
   bool pago;
+  final DateTime? avisadoEm;
+  final String? avisadoPor;
 
-  // datas ficam em milissegundos e a foto como data url (mesmo formato da versao web)
   factory Peca.fromMap(String id, Map<String, dynamic> m) => Peca(
         id: id,
         nome: m['nome'] ?? '',
@@ -104,6 +108,8 @@ class Peca {
         pub: List<String>.from(m['pub'] ?? const []),
         foto: m['foto'] is String ? UriData.parse(m['foto']).contentAsBytes() : null,
         pago: m['pago'] ?? false,
+        avisadoEm: _data(m['avisadoEm']),
+        avisadoPor: m['avisadoPor'],
       );
 
   Map<String, dynamic> toMap({required String consEmail}) => {
@@ -165,12 +171,75 @@ enum Tela {
   consig('Consignantes', Icons.people_outline_rounded),
   fin('Financeiro', Icons.bar_chart_rounded),
   perfil('Meu perfil', Icons.person_outline_rounded),
-  ccad('Cadastrar peça', Icons.add_rounded);
+  ccad('Cadastrar peça', Icons.add_rounded),
+  historico('Histórico', Icons.history_rounded);
 
   const Tela(this.label, this.icone);
   final String label;
   final IconData icone;
 }
 
-const navAdmin = [Tela.geral, Tela.estoque, Tela.cadastro, Tela.consig, Tela.fin];
+const navAdmin = [Tela.geral, Tela.estoque, Tela.cadastro, Tela.consig, Tela.fin, Tela.historico];
 const navCliente = [Tela.perfil, Tela.ccad];
+
+enum CategoriaHist {
+  peca('Peças'),
+  consignante('Consignantes'),
+  financeiro('Financeiro'),
+  acesso('Acesso'),
+  sistema('Sistema');
+
+  const CategoriaHist(this.label);
+  final String label;
+}
+
+class RegistroHistorico {
+  const RegistroHistorico({
+    required this.id,
+    required this.quando,
+    required this.email,
+    required this.categoria,
+    required this.descricao,
+  });
+
+  final String id, email, descricao;
+  final DateTime? quando;
+  final CategoriaHist categoria;
+
+  factory RegistroHistorico.fromMap(String id, Map<String, dynamic> m) => RegistroHistorico(
+        id: id,
+        quando: m['quando'] is Timestamp ? (m['quando'] as Timestamp).toDate() : null,
+        email: m['email'] ?? '',
+        categoria: CategoriaHist.values.firstWhere((c) => c.name == m['categoria'], orElse: () => CategoriaHist.sistema),
+        descricao: m['descricao'] ?? '',
+      );
+}
+
+class Solicitacao {
+  const Solicitacao({
+    required this.uid,
+    required this.nome,
+    required this.email,
+    required this.tel,
+    required this.modo,
+    required this.verificado,
+    required this.versaoPolitica,
+    this.aceiteEm,
+  });
+
+  final String uid, nome, email, tel, versaoPolitica;
+  final Modo modo;
+  final bool verificado;
+  final DateTime? aceiteEm;
+
+  factory Solicitacao.fromMap(String uid, Map<String, dynamic> m) => Solicitacao(
+        uid: uid,
+        nome: m['nome'] ?? '',
+        email: m['email'] ?? '',
+        tel: m['tel'] ?? '',
+        modo: Modo.values.firstWhere((x) => x.label == m['modo'], orElse: () => Modo.consignacao),
+        verificado: m['verificado'] == true,
+        versaoPolitica: m['versaoPolitica'] ?? '',
+        aceiteEm: m['aceiteEm'] is Timestamp ? (m['aceiteEm'] as Timestamp).toDate() : null,
+      );
+}

@@ -1,0 +1,11 @@
+{
+  "name": "testes-ataques-garimpinhos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "atacar": "node ataques.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
+  }
+}

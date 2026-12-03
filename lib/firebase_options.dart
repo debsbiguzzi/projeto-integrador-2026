@@ -1,8 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-// config do projeto garimpinhos-afc4a (console > configuracoes do projeto > seus apps)
-// por enquanto so web; para android/ios rodar `flutterfire configure`
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) return web;

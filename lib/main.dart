@@ -6,8 +6,10 @@ import 'core/tema.dart';
 import 'estado/loja.dart';
 import 'firebase_options.dart';
 import 'modelos/modelos.dart';
+import 'telas/cadastro_cliente.dart';
 import 'telas/casca.dart';
 import 'telas/login.dart';
+import 'telas/verificar_email.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -55,8 +57,9 @@ class Raiz extends StatelessWidget {
     if (loja.me == null) return const TelaLogin();
     if (loja.carregando) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (loja.erro != null) return _Aviso(loja.erro!);
+    if (loja.precisaVerificarEmail) return const TelaVerificarEmail();
     if (loja.me!.papel == Papel.cliente && loja.me!.id.isEmpty) {
-      return const _Aviso('Seu e-mail ainda não está cadastrado como consignante. Fale com a loja.');
+      return loja.minhaSolicitacao != null ? const TelaCadastroEmAnalise() : const TelaCompletarCadastro();
     }
     return const Casca();
   }
