@@ -10,6 +10,8 @@ import '../modelos/modelos.dart';
 
 enum _Modo { entrar, criar, recuperar }
 
+const _rotuloCriarConta = 'Criar conta';
+
 class TelaLogin extends StatefulWidget {
   const TelaLogin({super.key});
 
@@ -100,14 +102,101 @@ class _TelaLoginState extends State<TelaLogin> {
     });
   }
 
+  (String, String, String) get _textos => switch (_modo) {
+        _Modo.entrar => ('Entrar no SmartBrechó', 'Entrar', 'Entrando…'),
+        _Modo.criar => (_rotuloCriarConta, _rotuloCriarConta, 'Criando conta…'),
+        _Modo.recuperar => ('Recuperar senha', 'Enviar link', 'Enviando…'),
+      };
+
+  List<Widget> _introducao(BuildContext context) => switch (_modo) {
+        _Modo.entrar => const [],
+        _Modo.criar => [
+            Text(
+              'Para consignantes e doadoras. Depois que você confirmar o e-mail, a loja analisa seu cadastro.',
+              style: pequenoMudo(context),
+            ),
+            CamposDadosCliente(
+              nome: _nome,
+              tel: _tel,
+              modo: _participacao,
+              aoMudarModo: (m) => setState(() => _participacao = m),
+            ),
+          ],
+        _Modo.recuperar => [
+            Text(
+              'Informe seu e-mail. Vamos enviar um link para você criar uma nova senha.',
+              style: pequenoMudo(context),
+            ),
+          ],
+      };
+
+  Widget _campoEmail() => Campo(
+        'E-mail',
+        TextFormField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          validator: _validarEmail,
+          onFieldSubmitted: _modo == _Modo.recuperar ? (_) => _enviar() : null,
+        ),
+      );
+
+  Widget _campoSenha() => Campo(
+        'Senha',
+        TextFormField(
+          controller: _senha,
+          obscureText: true,
+          autofillHints: [_modo == _Modo.criar ? AutofillHints.newPassword : AutofillHints.password],
+          validator: _validarSenha,
+          onFieldSubmitted: _modo == _Modo.entrar ? (_) => _enviar() : null,
+        ),
+      );
+
+  List<Widget> _camposSenha() => switch (_modo) {
+        _Modo.entrar => [
+            _campoSenha(),
+            Align(
+              alignment: Alignment.centerRight,
+              child: LinkTexto('Esqueci minha senha', onTap: () => _irPara(_Modo.recuperar)),
+            ),
+          ],
+        _Modo.criar => [
+            _campoSenha(),
+            Campo(
+              'Confirmar senha',
+              TextFormField(
+                controller: _confirmacao,
+                obscureText: true,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: _validarConfirmacao,
+                onFieldSubmitted: (_) => _enviar(),
+              ),
+            ),
+            CampoAceite(),
+          ],
+        _Modo.recuperar => const [],
+      };
+
+  Widget _rodape(BuildContext context) => Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: switch (_modo) {
+          _Modo.entrar => [
+              Text('Ainda não tem conta? ', style: pequenoMudo(context)),
+              LinkTexto(_rotuloCriarConta, onTap: () => _irPara(_Modo.criar)),
+            ],
+          _Modo.criar => [
+              Text('Já tem conta? ', style: pequenoMudo(context)),
+              LinkTexto('Entrar', onTap: () => _irPara(_Modo.entrar)),
+            ],
+          _Modo.recuperar => [LinkTexto('Voltar para o login', onTap: () => _irPara(_Modo.entrar))],
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     final p = Paleta.of(context);
-    final (titulo, botao, botaoEnviando) = switch (_modo) {
-      _Modo.entrar => ('Entrar no SmartBrechó', 'Entrar', 'Entrando…'),
-      _Modo.criar => ('Criar conta', 'Criar conta', 'Criando conta…'),
-      _Modo.recuperar => ('Recuperar senha', 'Enviar link', 'Enviando…'),
-    };
+    final (titulo, botao, botaoEnviando) = _textos;
 
     return CartaoAcesso(
       child: Form(
@@ -120,79 +209,13 @@ class _TelaLoginState extends State<TelaLogin> {
             children: [
               const Align(alignment: Alignment.centerLeft, child: Logo(tamanho: 44)),
               H1(titulo),
-              if (_modo == _Modo.criar)
-                Text(
-                  'Para consignantes e doadoras. Depois que você confirmar o e-mail, a loja analisa seu cadastro.',
-                  style: pequenoMudo(context),
-                ),
-              if (_modo == _Modo.criar)
-                CamposDadosCliente(
-                  nome: _nome,
-                  tel: _tel,
-                  modo: _participacao,
-                  aoMudarModo: (m) => setState(() => _participacao = m),
-                ),
-              if (_modo == _Modo.recuperar)
-                Text(
-                  'Informe seu e-mail. Vamos enviar um link para você criar uma nova senha.',
-                  style: pequenoMudo(context),
-                ),
-              Campo(
-                'E-mail',
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  validator: _validarEmail,
-                  onFieldSubmitted: _modo == _Modo.recuperar ? (_) => _enviar() : null,
-                ),
-              ),
-              if (_modo != _Modo.recuperar)
-                Campo(
-                  'Senha',
-                  TextFormField(
-                    controller: _senha,
-                    obscureText: true,
-                    autofillHints: [_modo == _Modo.criar ? AutofillHints.newPassword : AutofillHints.password],
-                    validator: _validarSenha,
-                    onFieldSubmitted: _modo == _Modo.entrar ? (_) => _enviar() : null,
-                  ),
-                ),
-              if (_modo == _Modo.entrar)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: LinkTexto('Esqueci minha senha', onTap: () => _irPara(_Modo.recuperar)),
-                ),
-              if (_modo == _Modo.criar)
-                Campo(
-                  'Confirmar senha',
-                  TextFormField(
-                    controller: _confirmacao,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.newPassword],
-                    validator: _validarConfirmacao,
-                    onFieldSubmitted: (_) => _enviar(),
-                  ),
-                ),
-              if (_modo == _Modo.criar) CampoAceite(),
+              ..._introducao(context),
+              _campoEmail(),
+              ..._camposSenha(),
               if (_erro.isNotEmpty) Text(_erro, style: nunito(context, size: 14, cor: p.bad)),
               if (_aviso.isNotEmpty) Text(_aviso, style: nunito(context, size: 14, peso: FontWeight.w700, cor: p.ok)),
               Botao(_enviando ? botaoEnviando : botao, onPressed: _enviando ? null : _enviar),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: switch (_modo) {
-                  _Modo.entrar => [
-                      Text('Ainda não tem conta? ', style: pequenoMudo(context)),
-                      LinkTexto('Criar conta', onTap: () => _irPara(_Modo.criar)),
-                    ],
-                  _Modo.criar => [
-                      Text('Já tem conta? ', style: pequenoMudo(context)),
-                      LinkTexto('Entrar', onTap: () => _irPara(_Modo.entrar)),
-                    ],
-                  _Modo.recuperar => [LinkTexto('Voltar para o login', onTap: () => _irPara(_Modo.entrar))],
-                },
-              ),
+              _rodape(context),
             ],
           ),
         ),

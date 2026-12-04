@@ -16,96 +16,18 @@ class PecaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final loja = LojaScope.of(context);
     final pal = Paleta.of(context);
-    final dono = loja.consById(p.cons);
-    final d = dias(p.entrada);
-    final atrasada = p.parada;
     final celular = estreito(context);
-    final lado = celular ? 72.0 : 92.0;
-    final pequeno = nunito(context, size: 14);
 
-    final foto = ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: lado,
-        height: lado,
-        color: pal.sec,
-        child: p.foto != null
-            ? Image.memory(p.foto!, fit: BoxFit.cover)
-            : Center(child: CustomPaint(size: const Size(46, 46), painter: CamisaPainter(pal))),
-      ),
-    );
-
-    final quando = switch (p.estado) {
-      Estado.vendida => 'Vendida há ${dias(p.venda ?? DateTime.now())} dias',
-      Estado.pendente => 'Enviada há ${diasTxt(d)}',
-      _ => '${diasTxt(d)} em estoque',
-    };
-
-    final meta = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 3,
-      children: [
-        H3(p.nome),
-        Text('${p.tipo} · ${p.marca ?? 'Sem marca'} · Tam. ${p.tam} · ${p.cat.join(', ')}',
-            style: pequenoMudo(context)),
-        if (admin)
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('Doador: ', style: pequeno),
-              LinkTexto(dono.nome, onTap: () => loja.ir(Tela.consig, perfil: dono.id)),
-            ],
-          ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [Text('$quando · ', style: pequeno), Etiqueta(p.estado)],
-        ),
-        if (atrasada)
-          Text(
-            'Tempo máximo de estoque excedido ($d de $kPrazoMax dias).',
-            style: nunito(context, size: 14, peso: FontWeight.w800, cor: pal.bad),
-          ),
-        if (atrasada && admin)
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 10,
-            runSpacing: 4,
-            children: [
-              LinkTexto(
-                p.avisadoEm == null ? 'Avisar por e-mail' : 'Avisar de novo',
-                onTap: () => loja.avisarPorEmail(p),
-              ),
-              if (p.avisadoEm != null)
-                Text(
-                  'Aviso preparado em ${DateFormat('dd/MM/yyyy').format(p.avisadoEm!)}'
-                  '${p.avisadoPor == null ? '' : ' por ${p.avisadoPor}'}',
-                  style: pequenoMudo(context),
-                ),
-            ],
-          ),
-      ],
-    );
-
-    final preco = Text(p.valor > 0 ? brl(p.valor) : 'Valor a definir', style: fredoka(context, 20));
-    final Widget? controle = !admin
-        ? null
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              p.estado == Estado.pendente
-                  ? Botao('Aprovar', sm: true, onPressed: () => loja.aprovar(p))
-                  : SeletorEstado(p),
-              MenuPeca(p),
-            ],
-          );
+    final foto = _FotoPeca(p, lado: celular ? 72.0 : 92.0);
+    final meta = _MetaPeca(p, admin: admin);
+    final preco = _PrecoPeca(p);
+    final Widget? controle = admin ? _ControlePeca(p) : null;
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border.all(color: atrasada ? pal.bad : pal.line, width: 1.5),
+        border: Border.all(color: p.parada ? pal.bad : pal.line, width: 1.5),
         borderRadius: BorderRadius.circular(18),
       ),
       child: celular
@@ -134,6 +56,145 @@ class PecaCard extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _FotoPeca extends StatelessWidget {
+  const _FotoPeca(this.p, {required this.lado});
+  final Peca p;
+  final double lado;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Paleta.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: lado,
+        height: lado,
+        color: pal.sec,
+        child: p.foto != null
+            ? Image.memory(p.foto!, fit: BoxFit.cover)
+            : Center(child: CustomPaint(size: const Size(46, 46), painter: CamisaPainter(pal))),
+      ),
+    );
+  }
+}
+
+class _MetaPeca extends StatelessWidget {
+  const _MetaPeca(this.p, {required this.admin});
+  final Peca p;
+  final bool admin;
+
+  String _quando(int d) => switch (p.estado) {
+        Estado.vendida => 'Vendida há ${dias(p.venda ?? DateTime.now())} dias',
+        Estado.pendente => 'Enviada há ${diasTxt(d)}',
+        _ => '${diasTxt(d)} em estoque',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Paleta.of(context);
+    final d = dias(p.entrada);
+    final atrasada = p.parada;
+    final pequeno = nunito(context, size: 14);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 3,
+      children: [
+        H3(p.nome),
+        Text('${p.tipo} · ${p.marca ?? 'Sem marca'} · Tam. ${p.tam} · ${p.cat.join(', ')}',
+            style: pequenoMudo(context)),
+        if (admin) _Doador(p),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [Text('${_quando(d)} · ', style: pequeno), Etiqueta(p.estado)],
+        ),
+        if (atrasada)
+          Text(
+            'Tempo máximo de estoque excedido ($d de $kPrazoMax dias).',
+            style: nunito(context, size: 14, peso: FontWeight.w800, cor: pal.bad),
+          ),
+        if (atrasada && admin) _AvisoAtraso(p),
+      ],
+    );
+  }
+}
+
+class _Doador extends StatelessWidget {
+  const _Doador(this.p);
+  final Peca p;
+
+  @override
+  Widget build(BuildContext context) {
+    final loja = LojaScope.of(context);
+    final dono = loja.consById(p.cons);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('Doador: ', style: nunito(context, size: 14)),
+        LinkTexto(dono.nome, onTap: () => loja.ir(Tela.consig, perfil: dono.id)),
+      ],
+    );
+  }
+}
+
+class _AvisoAtraso extends StatelessWidget {
+  const _AvisoAtraso(this.p);
+  final Peca p;
+
+  String _textoAviso(DateTime avisadoEm) {
+    final por = p.avisadoPor == null ? '' : ' por ${p.avisadoPor}';
+    return 'Aviso preparado em ${DateFormat('dd/MM/yyyy').format(avisadoEm)}$por';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loja = LojaScope.of(context);
+    final avisadoEm = p.avisadoEm;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      runSpacing: 4,
+      children: [
+        LinkTexto(
+          avisadoEm == null ? 'Avisar por e-mail' : 'Avisar de novo',
+          onTap: () => loja.avisarPorEmail(p),
+        ),
+        if (avisadoEm != null) Text(_textoAviso(avisadoEm), style: pequenoMudo(context)),
+      ],
+    );
+  }
+}
+
+class _PrecoPeca extends StatelessWidget {
+  const _PrecoPeca(this.p);
+  final Peca p;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(p.valor > 0 ? brl(p.valor) : 'Valor a definir', style: fredoka(context, 20));
+  }
+}
+
+class _ControlePeca extends StatelessWidget {
+  const _ControlePeca(this.p);
+  final Peca p;
+
+  @override
+  Widget build(BuildContext context) {
+    final loja = LojaScope.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        p.estado == Estado.pendente
+            ? Botao('Aprovar', sm: true, onPressed: () => loja.aprovar(p))
+            : SeletorEstado(p),
+        MenuPeca(p),
+      ],
     );
   }
 }

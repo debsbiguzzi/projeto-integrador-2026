@@ -11,6 +11,11 @@ import '../modelos/modelos.dart';
 
 final mensageiro = GlobalKey<ScaffoldMessengerState>();
 
+// Códigos do Firebase Auth e mensagem usados em mais de um método.
+const _erroEmailInvalido = 'invalid-email';
+const _erroMuitasTentativas = 'too-many-requests';
+const _msgMuitasTentativas = 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+
 class Loja extends ChangeNotifier {
   Loja() {
     _authSub = _auth.authStateChanges().listen(_trocouUsuario);
@@ -70,11 +75,11 @@ class Loja extends ChangeNotifier {
     try {
       await _auth.signInWithEmailAndPassword(email: email.trim().toLowerCase(), password: senha);
     } on FirebaseAuthException catch (e) {
-      if (['invalid-credential', 'wrong-password', 'user-not-found', 'invalid-email'].contains(e.code)) {
+      if (['invalid-credential', 'wrong-password', 'user-not-found', _erroEmailInvalido].contains(e.code)) {
         return 'E-mail ou senha incorretos.';
       }
-      if (e.code == 'too-many-requests') {
-        return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+      if (e.code == _erroMuitasTentativas) {
+        return _msgMuitasTentativas;
       }
       return 'Não foi possível entrar (${e.code}).';
     }
@@ -104,10 +109,10 @@ class Loja extends ChangeNotifier {
     } on FirebaseAuthException catch (e) {
       return switch (e.code) {
         'email-already-in-use' => 'Já existe uma conta com este e-mail. Tente entrar.',
-        'invalid-email' => 'E-mail inválido.',
+        _erroEmailInvalido => 'E-mail inválido.',
         'weak-password' => 'Senha fraca. Use pelo menos 8 caracteres.',
         'operation-not-allowed' => 'O cadastro está desativado no momento. Fale com a loja.',
-        'too-many-requests' => 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+        _erroMuitasTentativas => _msgMuitasTentativas,
         _ => 'Não foi possível criar a conta (${e.code}).',
       };
     }
@@ -122,8 +127,8 @@ class Loja extends ChangeNotifier {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'invalid-email') return 'E-mail inválido.';
-      if (e.code == 'too-many-requests') return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+      if (e.code == _erroEmailInvalido) return 'E-mail inválido.';
+      if (e.code == _erroMuitasTentativas) return _msgMuitasTentativas;
       if (e.code == 'network-request-failed') return 'Sem conexão com a internet. Tente de novo.';
     }
     return null;
@@ -134,7 +139,7 @@ class Loja extends ChangeNotifier {
       await _auth.currentUser?.sendEmailVerification();
       toast('Enviamos um novo link para ${me?.email}.');
     } on FirebaseAuthException catch (e) {
-      toast(e.code == 'too-many-requests'
+      toast(e.code == _erroMuitasTentativas
           ? 'Aguarde alguns minutos antes de pedir outro link.'
           : 'Não foi possível enviar o e-mail (${e.code}).');
     }
@@ -280,69 +285,98 @@ class Loja extends ChangeNotifier {
     });
   }
 
+  // Controla o indicador de carregamento: só termina quando as três leituras chegam.
+  bool _consOk = false;
+  bool _pecasOk = false;
+  bool _solOk = false;
+
+  void _atualizarCarregando() {
+    carregando = !(_consOk && _pecasOk && _solOk);
+  }
+
   void _iniciarSessao(User u, String email, bool admin, String? nome) {
     me = Usuario(id: u.uid, email: email, papel: admin ? Papel.admin : Papel.cliente, nome: nome ?? email);
     tela = admin ? Tela.geral : Tela.perfil;
     filtro = Filtro.todos;
     perfil = null;
     finRepasses = false;
+    _consOk = false;
+    _pecasOk = false;
+    _solOk = admin;
     notifyListeners();
 
-    final qCons = admin ? _consCol : _consCol.where('email', isEqualTo: email);
-    final qPecas = admin ? _pecasCol : _pecasCol.where('consEmail', isEqualTo: email);
-    var consOk = false, pecasOk = false, solOk = admin;
+    _ouvirConsignantes(email, admin);
+    _ouvirPecas(email, admin);
+    if (admin) {
+      _ouvirSolicitacoesPendentes();
+      _ouvirHistorico();
+    } else {
+      _ouvirMinhaSolicitacao(u);
+    }
+  }
 
-    _subs.add(qCons.snapshots().listen((snap) {
+  void _ouvirConsignantes(String email, bool admin) {
+    final consulta = admin ? _consCol : _consCol.where('email', isEqualTo: email);
+    _subs.add(consulta.snapshots().listen((snap) {
       consignantes = [for (final d in snap.docs) Consignante.fromMap(d.id, d.data())]
         ..sort((a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()));
-      if (!admin) {
-        final eu = consignantes.isEmpty ? null : consignantes.first;
-        me = Usuario(id: eu?.id ?? '', email: email, papel: Papel.cliente, nome: eu?.nome);
-      }
-      consOk = true;
-      carregando = !(consOk && pecasOk && solOk);
+      if (!admin) _definirMeuPerfil(email);
+      _consOk = true;
+      _atualizarCarregando();
       notifyListeners();
     }, onError: _erroLeitura));
+  }
 
-    _subs.add(qPecas.snapshots().listen((snap) {
+  void _definirMeuPerfil(String email) {
+    final eu = consignantes.isEmpty ? null : consignantes.first;
+    me = Usuario(id: eu?.id ?? '', email: email, papel: Papel.cliente, nome: eu?.nome);
+  }
+
+  void _ouvirPecas(String email, bool admin) {
+    final consulta = admin ? _pecasCol : _pecasCol.where('consEmail', isEqualTo: email);
+    _subs.add(consulta.snapshots().listen((snap) {
       pecas = [for (final d in snap.docs) Peca.fromMap(d.id, d.data())]
         ..sort((a, b) => b.entrada.compareTo(a.entrada));
-      pecasOk = true;
-      carregando = !(consOk && pecasOk && solOk);
+      _pecasOk = true;
+      _atualizarCarregando();
       notifyListeners();
     }, onError: _erroLeitura));
+  }
 
-    if (!admin) {
-      _subs.add(_solCol.doc(u.uid).snapshots().listen((doc) {
-        final dados = doc.data();
-        minhaSolicitacao = dados == null ? null : Solicitacao.fromMap(doc.id, dados);
-        if (minhaSolicitacao != null && !minhaSolicitacao!.verificado && u.emailVerified) {
-          unawaited(_marcarSolicitacaoVerificada(u.uid));
-        }
-        solOk = true;
-        carregando = !(consOk && pecasOk && solOk);
-        notifyListeners();
-      }, onError: _erroLeitura));
-    }
+  void _ouvirMinhaSolicitacao(User u) {
+    _subs.add(_solCol.doc(u.uid).snapshots().listen((doc) {
+      final dados = doc.data();
+      final sol = dados == null ? null : Solicitacao.fromMap(doc.id, dados);
+      minhaSolicitacao = sol;
+      if (sol != null && !sol.verificado && u.emailVerified) {
+        unawaited(_marcarSolicitacaoVerificada(u.uid));
+      }
+      _solOk = true;
+      _atualizarCarregando();
+      notifyListeners();
+    }, onError: _erroLeitura));
+  }
 
-    if (admin) {
-      _subs.add(_solCol.where('verificado', isEqualTo: true).snapshots().listen((snap) {
-        solicitacoes = [for (final d in snap.docs) Solicitacao.fromMap(d.id, d.data())]
-          ..sort((a, b) => (a.aceiteEm ?? DateTime.now()).compareTo(b.aceiteEm ?? DateTime.now()));
-        notifyListeners();
-      }, onError: (Object e) {
-        solicitacoes = [];
-        notifyListeners();
-      }));
-      _subs.add(_histCol.orderBy('quando', descending: true).limit(200).snapshots().listen((snap) {
-        historico = [for (final d in snap.docs) RegistroHistorico.fromMap(d.id, d.data())];
-        erroHistorico = null;
-        notifyListeners();
-      }, onError: (Object e) {
-        erroHistorico = 'Não foi possível carregar o histórico. Confira as regras do Firestore.\n$e';
-        notifyListeners();
-      }));
-    }
+  void _ouvirSolicitacoesPendentes() {
+    _subs.add(_solCol.where('verificado', isEqualTo: true).snapshots().listen((snap) {
+      solicitacoes = [for (final d in snap.docs) Solicitacao.fromMap(d.id, d.data())]
+        ..sort((a, b) => (a.aceiteEm ?? DateTime.now()).compareTo(b.aceiteEm ?? DateTime.now()));
+      notifyListeners();
+    }, onError: (Object e) {
+      solicitacoes = [];
+      notifyListeners();
+    }));
+  }
+
+  void _ouvirHistorico() {
+    _subs.add(_histCol.orderBy('quando', descending: true).limit(200).snapshots().listen((snap) {
+      historico = [for (final d in snap.docs) RegistroHistorico.fromMap(d.id, d.data())];
+      erroHistorico = null;
+      notifyListeners();
+    }, onError: (Object e) {
+      erroHistorico = 'Não foi possível carregar o histórico. Confira as regras do Firestore.\n$e';
+      notifyListeners();
+    }));
   }
 
   void _erroLeitura(Object e) {
