@@ -46,6 +46,7 @@ jobs:
       - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
         with:
           channel: stable
+          flutter-version: '3.50.1'
           cache: true
       - run: flutter pub get
       - name: Análise estática
@@ -81,6 +82,7 @@ jobs:
       - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
         with:
           channel: stable
+          flutter-version: '3.50.1'
           cache: true
       - run: flutter pub get
       - run: flutter build web --release
@@ -101,6 +103,7 @@ jobs:
       - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
         with:
           channel: stable
+          flutter-version: '3.50.1'
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Testes com cobertura

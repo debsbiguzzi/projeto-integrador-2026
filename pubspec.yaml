@@ -13,9 +13,10 @@ dependencies:
   firebase_core: ^5.2.0
   flutter:
     sdk: flutter
-  google_fonts: ^6.2.1   # Fredoka + Nunito, como no HTML
+  google_fonts: 9.0.0   # Fredoka + Nunito, como no HTML
   image_picker: ^1.1.2   # campo "Foto" do cadastro
   intl: ^0.20.2          # formatação R$ (pt_BR)
+  material_ui: ^1.12.0
   url_launcher: ^6.3.1   # abre o e-mail de aviso ao consignante
 
 flutter:
